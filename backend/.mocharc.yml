@@ -1,0 +1,4 @@
+timeout: 10000
+exit: true
+recursive: true
+spec: "tests/**/*.test.js"

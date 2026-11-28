@@ -1,0 +1,35 @@
+{
+  "name": "backend",
+  "version": "1.0.0",
+  "description": "SCMTS POS System Backend",
+  "main": "server.sqlite.js",
+  "bin": {
+    "scmts-backend": "server.sqlite.js"
+  },
+  "scripts": {
+    "start": "node server.sqlite.js",
+    "dev": "node server.sqlite.js",
+    "seed": "node seed.sqlite.js",
+    "pack": "pkg . --targets node22-win-x64 --output dist/scmts-backend.exe"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "express-rate-limit": "^8.5.2",
+    "jsonwebtoken": "^9.0.3",
+    "sqlite3": "^5.1.7",
+    "winston": "^3.19.0"
+  },
+  "devDependencies": {
+    "@yao-pkg/pkg": "^6.20.0",
+    "chai": "^6.2.2",
+    "mocha": "^11.7.6",
+    "pkg": "^5.8.1",
+    "supertest": "^7.2.2"
+  }
+}
