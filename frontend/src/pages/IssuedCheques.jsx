@@ -7,14 +7,7 @@ import {
   Edit2, 
   Trash2, 
   Printer, 
-  CheckCircle2, 
-  Clock, 
-  AlertTriangle, 
-  Calendar, 
-  RotateCcw, 
-  Layers, 
   Building2, 
-  ArrowUpRight, 
   Check 
 } from 'lucide-react';
 
@@ -25,19 +18,8 @@ const IssuedCheques = () => {
   const [banks, setBanks] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // Quick Category Preset: 'upcoming' | 'active' | 'cleared' | 'overdue' | 'all'
-  const [quickPreset, setQuickPreset] = useState('upcoming');
-
-  // Filters
+  // Search query
   const [searchQuery, setSearchQuery] = useState('');
-  const [filterBank, setFilterBank] = useState('');
-  const [filterStatus, setFilterStatus] = useState('');
-  const [filterCategory, setFilterCategory] = useState('');
-  const [datePreset, setDatePreset] = useState('all');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-  const [minAmount, setMinAmount] = useState('');
-  const [maxAmount, setMaxAmount] = useState('');
 
   // Modals
   const [showAddModal, setShowAddModal] = useState(false);
@@ -122,92 +104,6 @@ const IssuedCheques = () => {
     fetchSuppliers();
     fetchBanks();
   }, []);
-
-  // Quick preset click handler
-  const applyQuickPreset = (preset) => {
-    setQuickPreset(preset);
-    setDatePreset('all');
-    setStartDate('');
-    setEndDate('');
-    setFilterBank('');
-    setFilterStatus('');
-    setFilterCategory('');
-    setMinAmount('');
-    setMaxAmount('');
-    setSearchQuery('');
-    setCurrentPage(1);
-  };
-
-  // Date preset selector handler
-  const handleDatePresetChange = (preset) => {
-    setDatePreset(preset);
-    const now = new Date();
-    now.setHours(0, 0, 0, 0);
-
-    const formatDate = (dateObj) => {
-      const year = dateObj.getFullYear();
-      const month = String(dateObj.getMonth() + 1).padStart(2, '0');
-      const day = String(dateObj.getDate()).padStart(2, '0');
-      return `${year}-${month}-${day}`;
-    };
-
-    if (preset === 'all') {
-      setStartDate('');
-      setEndDate('');
-    } else if (preset === 'today') {
-      const today = formatDate(now);
-      setStartDate(today);
-      setEndDate(today);
-    } else if (preset === 'tomorrow') {
-      const tomorrow = new Date(now);
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      const tomorrowStr = formatDate(tomorrow);
-      setStartDate(tomorrowStr);
-      setEndDate(tomorrowStr);
-    } else if (preset === 'this_week') {
-      const startOfWeek = new Date(now);
-      const day = startOfWeek.getDay();
-      const diff = startOfWeek.getDate() - day + (day === 0 ? -6 : 1);
-      startOfWeek.setDate(diff);
-      const endOfWeek = new Date(startOfWeek);
-      endOfWeek.setDate(startOfWeek.getDate() + 6);
-      setStartDate(formatDate(startOfWeek));
-      setEndDate(formatDate(endOfWeek));
-    } else if (preset === 'next_7') {
-      const next7 = new Date(now);
-      next7.setDate(next7.getDate() + 7);
-      setStartDate(formatDate(now));
-      setEndDate(formatDate(next7));
-    } else if (preset === 'next_30') {
-      const next30 = new Date(now);
-      next30.setDate(next30.getDate() + 30);
-      setStartDate(formatDate(now));
-      setEndDate(formatDate(next30));
-    } else if (preset === 'this_month') {
-      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-      const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-      setStartDate(formatDate(startOfMonth));
-      setEndDate(formatDate(endOfMonth));
-    }
-    setCurrentPage(1);
-  };
-
-  // Reset filters
-  const handleResetFilters = () => {
-    setQuickPreset('upcoming');
-    setFilterBank('');
-    setFilterStatus('');
-    setFilterCategory('');
-    setDatePreset('all');
-    setStartDate('');
-    setEndDate('');
-    setMinAmount('');
-    setMaxAmount('');
-    setSearchQuery('');
-    setSortKey('due_date');
-    setSortOrder('asc');
-    setCurrentPage(1);
-  };
 
   // Form input changes
   const handleInputChange = (e) => {
@@ -381,149 +277,23 @@ const IssuedCheques = () => {
     setShowEditModal(true);
   };
 
-  // Top Category Bar Stats (Live counts & sums)
-  const topBarStats = useMemo(() => {
-    let upcomingCount = 0;
-    let upcomingSum = 0;
-    let activeCount = 0;
-    let activeSum = 0;
-    let clearedCount = 0;
-    let clearedSum = 0;
-    let overdueCount = 0;
-    let overdueSum = 0;
-    let allCount = data.length;
-    let allSum = 0;
-
-    data.forEach(c => {
-      const amt = Number(c.amount || 0);
-      allSum += amt;
-
-      const isNotCleared = c.status !== 'Cleared' && c.status !== 'Cancelled';
-      if (isNotCleared && (c.due_date ? c.due_date >= todayStr : true)) {
-        upcomingCount += 1;
-        upcomingSum += amt;
-      }
-
-      if (c.status === 'Issued' || c.status === 'Pending') {
-        activeCount += 1;
-        activeSum += amt;
-      }
-
-      if (c.status === 'Cleared') {
-        clearedCount += 1;
-        clearedSum += amt;
-      }
-
-      if (isNotCleared && c.due_date && c.due_date < todayStr) {
-        overdueCount += 1;
-        overdueSum += amt;
-      }
-    });
-
-    return {
-      upcoming: { count: upcomingCount, sum: upcomingSum },
-      active: { count: activeCount, sum: activeSum },
-      cleared: { count: clearedCount, sum: clearedSum },
-      overdue: { count: overdueCount, sum: overdueSum },
-      all: { count: allCount, sum: allSum }
-    };
-  }, [data, todayStr]);
-
-  // Filtered Issued Cheques
+  // Filtered Issued Cheques (Clean Search)
   const filteredCheques = useMemo(() => {
+    if (!searchQuery.trim()) return data;
+    const q = searchQuery.toLowerCase().trim();
     return data.filter(c => {
-      // 1. Quick Category
-      if (quickPreset === 'upcoming') {
-        const isNotCleared = c.status !== 'Cleared' && c.status !== 'Cancelled';
-        const isFuture = c.due_date ? c.due_date >= todayStr : true;
-        if (!isNotCleared || !isFuture) return false;
-      } else if (quickPreset === 'active') {
-        if (c.status !== 'Issued' && c.status !== 'Pending') return false;
-      } else if (quickPreset === 'cleared') {
-        if (c.status !== 'Cleared') return false;
-      } else if (quickPreset === 'overdue') {
-        const isNotCleared = c.status !== 'Cleared' && c.status !== 'Cancelled';
-        const isPast = c.due_date && c.due_date < todayStr;
-        if (!isNotCleared || !isPast) return false;
-      }
-
-      // 2. Bank
-      if (filterBank && String(c.bank_id) !== String(filterBank)) {
-        return false;
-      }
-
-      // 3. Status
-      if (filterStatus && c.status !== filterStatus) {
-        return false;
-      }
-
-      // 4. Category
-      if (filterCategory && c.category !== filterCategory) {
-        return false;
-      }
-
-      // 5. Date Range (Due Date)
-      if (startDate && (!c.due_date || c.due_date < startDate)) {
-        return false;
-      }
-      if (endDate && (!c.due_date || c.due_date > endDate)) {
-        return false;
-      }
-
-      // 6. Amount Range
-      const amt = Number(c.amount || 0);
-      if (minAmount && amt < Number(minAmount)) return false;
-      if (maxAmount && amt > Number(maxAmount)) return false;
-
-      // 7. Search Query
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const numMatch = (c.cheque_number || '').toLowerCase().includes(q);
-        const payeeMatch = (c.payee_name || '').toLowerCase().includes(q);
-        const suppMatch = (c.supplier_name || '').toLowerCase().includes(q);
-        const bankMatch = (c.bank_name || '').toLowerCase().includes(q);
-        const descMatch = (c.description || '').toLowerCase().includes(q);
-        if (!numMatch && !payeeMatch && !suppMatch && !bankMatch && !descMatch) {
-          return false;
-        }
-      }
-
-      return true;
+      const numMatch = (c.cheque_number || '').toLowerCase().includes(q);
+      const payeeMatch = (c.payee_name || '').toLowerCase().includes(q);
+      const suppMatch = (c.supplier_name || '').toLowerCase().includes(q);
+      const bankMatch = (c.bank_name || '').toLowerCase().includes(q);
+      const catMatch = (c.category || '').toLowerCase().includes(q);
+      const statusMatch = (c.status || '').toLowerCase().includes(q);
+      const descMatch = (c.description || '').toLowerCase().includes(q);
+      const dateMatch = (c.due_date || '').includes(q) || (c.issue_date || '').includes(q);
+      const amtMatch = String(c.amount || '').includes(q);
+      return numMatch || payeeMatch || suppMatch || bankMatch || catMatch || statusMatch || descMatch || dateMatch || amtMatch;
     });
-  }, [data, quickPreset, filterBank, filterStatus, filterCategory, startDate, endDate, minAmount, maxAmount, searchQuery, todayStr]);
-
-  // Real-time Sum Statistics of Filtered List
-  const sumStats = useMemo(() => {
-    const totalCount = filteredCheques.length;
-    const totalAmount = filteredCheques.reduce((sum, c) => sum + Number(c.amount || 0), 0);
-    const avgAmount = totalCount > 0 ? totalAmount / totalCount : 0;
-
-    let clearedAmount = 0;
-    let clearedCount = 0;
-    let upcomingAmount = 0;
-    let upcomingCount = 0;
-
-    filteredCheques.forEach(c => {
-      const amt = Number(c.amount || 0);
-      if (c.status === 'Cleared') {
-        clearedAmount += amt;
-        clearedCount += 1;
-      } else if (c.status !== 'Cancelled') {
-        upcomingAmount += amt;
-        upcomingCount += 1;
-      }
-    });
-
-    return {
-      totalCount,
-      totalAmount,
-      avgAmount,
-      clearedAmount,
-      clearedCount,
-      upcomingAmount,
-      upcomingCount
-    };
-  }, [filteredCheques]);
+  }, [data, searchQuery]);
 
   // Sorting
   const handleSort = (key) => {
@@ -578,7 +348,7 @@ const IssuedCheques = () => {
             Issued Cheques (Served by Us)
           </h1>
           <p className="subtitle" style={{ margin: '4px 0 0', fontSize: '0.92rem' }}>
-            Maintain and monitor cheques issued by our company to suppliers and payees. Never forget an upcoming maturity!
+            Maintain and track all cheques issued by our company to suppliers and payees.
           </p>
         </div>
         <div style={{ display: 'flex', gap: '12px' }}>
@@ -629,409 +399,52 @@ const IssuedCheques = () => {
         </div>
       </div>
 
-      {/* ── Level 1: Quick Category Select Bars (1-Click for Non-IT Users) ── */}
-      <div style={{ marginBottom: '24px' }}>
-        <div style={{ 
-          fontSize: '0.85rem', 
-          fontWeight: '600', 
-          color: 'var(--text-secondary)', 
-          textTransform: 'uppercase', 
-          letterSpacing: '0.05em', 
-          marginBottom: '10px',
+      {/* ── Search Bar Section ── */}
+      <div className="glass-panel" style={{ padding: '16px 20px', marginBottom: '24px' }}>
+        <div style={{
           display: 'flex',
           alignItems: 'center',
-          gap: '6px'
+          gap: '12px',
+          background: 'rgba(255, 255, 255, 0.05)',
+          padding: '12px 16px',
+          borderRadius: '8px',
+          border: '1px solid var(--border-color)'
         }}>
-          <Layers size={16} />
-          1. Quick Select Cheques Category:
-        </div>
-
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-          gap: '14px'
-        }}>
-          {/* Card 1: Upcoming Due */}
-          <div
-            onClick={() => applyQuickPreset('upcoming')}
+          <Search size={20} color="var(--text-secondary)" />
+          <input
+            type="text"
+            placeholder="Search issued cheques by cheque number, payee, supplier, bank, status, category, or description..."
+            value={searchQuery}
+            onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
             style={{
-              padding: '16px',
-              borderRadius: '12px',
-              cursor: 'pointer',
-              background: quickPreset === 'upcoming' 
-                ? 'linear-gradient(135deg, rgba(59, 130, 246, 0.25) 0%, rgba(59, 130, 246, 0.1) 100%)' 
-                : 'var(--bg-secondary)',
-              border: quickPreset === 'upcoming' 
-                ? '2px solid var(--accent-primary)' 
-                : '1px solid var(--border-color)',
-              boxShadow: quickPreset === 'upcoming' ? '0 4px 16px rgba(59, 130, 246, 0.25)' : 'none',
-              transition: 'all 0.2s',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between'
+              background: 'transparent',
+              border: 'none',
+              color: '#fff',
+              width: '100%',
+              outline: 'none',
+              fontSize: '1rem'
             }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontWeight: '700', fontSize: '1rem', color: quickPreset === 'upcoming' ? '#fff' : 'var(--text-primary)' }}>
-                🔮 Upcoming Due
-              </span>
-              <span style={{ background: 'rgba(59, 130, 246, 0.2)', color: '#60a5fa', fontSize: '0.75rem', fontWeight: '700', padding: '2px 8px', borderRadius: '12px' }}>
-                {topBarStats.upcoming.count} cheques
-              </span>
-            </div>
-            <div style={{ marginTop: '8px', fontSize: '1.2rem', fontWeight: '800', color: '#60a5fa' }}>
-              LKR {formatLKR(topBarStats.upcoming.sum)}
-            </div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
-              Must have balance ready
-            </div>
-          </div>
-
-          {/* Card 2: Active Issued */}
-          <div
-            onClick={() => applyQuickPreset('active')}
-            style={{
-              padding: '16px',
-              borderRadius: '12px',
-              cursor: 'pointer',
-              background: quickPreset === 'active' 
-                ? 'linear-gradient(135deg, rgba(245, 158, 11, 0.25) 0%, rgba(245, 158, 11, 0.1) 100%)' 
-                : 'var(--bg-secondary)',
-              border: quickPreset === 'active' 
-                ? '2px solid var(--accent-warning)' 
-                : '1px solid var(--border-color)',
-              boxShadow: quickPreset === 'active' ? '0 4px 16px rgba(245, 158, 11, 0.25)' : 'none',
-              transition: 'all 0.2s',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between'
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontWeight: '700', fontSize: '1rem', color: quickPreset === 'active' ? '#fff' : 'var(--text-primary)' }}>
-                ⏳ Active / Pending
-              </span>
-              <span style={{ background: 'rgba(245, 158, 11, 0.2)', color: '#fbbf24', fontSize: '0.75rem', fontWeight: '700', padding: '2px 8px', borderRadius: '12px' }}>
-                {topBarStats.active.count} cheques
-              </span>
-            </div>
-            <div style={{ marginTop: '8px', fontSize: '1.2rem', fontWeight: '800', color: '#fbbf24' }}>
-              LKR {formatLKR(topBarStats.active.sum)}
-            </div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
-              Handed to payees
-            </div>
-          </div>
-
-          {/* Card 3: Cleared */}
-          <div
-            onClick={() => applyQuickPreset('cleared')}
-            style={{
-              padding: '16px',
-              borderRadius: '12px',
-              cursor: 'pointer',
-              background: quickPreset === 'cleared' 
-                ? 'linear-gradient(135deg, rgba(16, 185, 129, 0.25) 0%, rgba(16, 185, 129, 0.1) 100%)' 
-                : 'var(--bg-secondary)',
-              border: quickPreset === 'cleared' 
-                ? '2px solid var(--accent-success)' 
-                : '1px solid var(--border-color)',
-              boxShadow: quickPreset === 'cleared' ? '0 4px 16px rgba(16, 185, 129, 0.25)' : 'none',
-              transition: 'all 0.2s',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between'
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontWeight: '700', fontSize: '1rem', color: quickPreset === 'cleared' ? '#fff' : 'var(--text-primary)' }}>
-                🏦 Cleared Debits
-              </span>
-              <span style={{ background: 'rgba(16, 185, 129, 0.2)', color: '#34d399', fontSize: '0.75rem', fontWeight: '700', padding: '2px 8px', borderRadius: '12px' }}>
-                {topBarStats.cleared.count} cheques
-              </span>
-            </div>
-            <div style={{ marginTop: '8px', fontSize: '1.2rem', fontWeight: '800', color: '#34d399' }}>
-              LKR {formatLKR(topBarStats.cleared.sum)}
-            </div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
-              Successfully debited from bank
-            </div>
-          </div>
-
-          {/* Card 4: Overdue */}
-          <div
-            onClick={() => applyQuickPreset('overdue')}
-            style={{
-              padding: '16px',
-              borderRadius: '12px',
-              cursor: 'pointer',
-              background: quickPreset === 'overdue' 
-                ? 'linear-gradient(135deg, rgba(239, 68, 68, 0.25) 0%, rgba(239, 68, 68, 0.1) 100%)' 
-                : 'var(--bg-secondary)',
-              border: quickPreset === 'overdue' 
-                ? '2px solid var(--accent-danger)' 
-                : '1px solid var(--border-color)',
-              boxShadow: quickPreset === 'overdue' ? '0 4px 16px rgba(239, 68, 68, 0.25)' : 'none',
-              transition: 'all 0.2s',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between'
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontWeight: '700', fontSize: '1rem', color: quickPreset === 'overdue' ? '#fff' : 'var(--text-primary)' }}>
-                ⚠️ Past Due Date
-              </span>
-              <span style={{ background: 'rgba(239, 68, 68, 0.2)', color: '#f87171', fontSize: '0.75rem', fontWeight: '700', padding: '2px 8px', borderRadius: '12px' }}>
-                {topBarStats.overdue.count} cheques
-              </span>
-            </div>
-            <div style={{ marginTop: '8px', fontSize: '1.2rem', fontWeight: '800', color: '#f87171' }}>
-              LKR {formatLKR(topBarStats.overdue.sum)}
-            </div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
-              Past due, check presentation
-            </div>
-          </div>
-
-          {/* Card 5: All Cheques */}
-          <div
-            onClick={() => applyQuickPreset('all')}
-            style={{
-              padding: '16px',
-              borderRadius: '12px',
-              cursor: 'pointer',
-              background: quickPreset === 'all' 
-                ? 'linear-gradient(135deg, rgba(168, 85, 247, 0.25) 0%, rgba(168, 85, 247, 0.1) 100%)' 
-                : 'var(--bg-secondary)',
-              border: quickPreset === 'all' 
-                ? '2px solid #a855f7' 
-                : '1px solid var(--border-color)',
-              boxShadow: quickPreset === 'all' ? '0 4px 16px rgba(168, 85, 247, 0.25)' : 'none',
-              transition: 'all 0.2s',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between'
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontWeight: '700', fontSize: '1rem', color: quickPreset === 'all' ? '#fff' : 'var(--text-primary)' }}>
-                📋 All Issued
-              </span>
-              <span style={{ background: 'rgba(168, 85, 247, 0.2)', color: '#c084fc', fontSize: '0.75rem', fontWeight: '700', padding: '2px 8px', borderRadius: '12px' }}>
-                {topBarStats.all.count} total
-              </span>
-            </div>
-            <div style={{ marginTop: '8px', fontSize: '1.2rem', fontWeight: '800', color: '#c084fc' }}>
-              LKR {formatLKR(topBarStats.all.sum)}
-            </div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
-              Full company ledger
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ── Level 2: Detailed Select Bars & Filters ── */}
-      <div className="glass-panel" style={{ padding: '20px', marginBottom: '24px' }}>
-        {/* Quick Date Presets */}
-        <div style={{ marginBottom: '16px' }}>
-          <div style={{ fontSize: '0.82rem', fontWeight: '600', color: 'var(--text-secondary)', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Calendar size={15} />
-            <span>2. Due Date Presets:</span>
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-            {[
-              { id: 'all', label: 'All Dates' },
-              { id: 'today', label: 'Due Today' },
-              { id: 'tomorrow', label: 'Due Tomorrow' },
-              { id: 'this_week', label: 'Due This Week' },
-              { id: 'next_7', label: 'Next 7 Days' },
-              { id: 'next_30', label: 'Next 30 Days' },
-              { id: 'this_month', label: 'This Month' },
-            ].map(dp => (
-              <button
-                key={dp.id}
-                onClick={() => handleDatePresetChange(dp.id)}
-                style={{
-                  padding: '5px 12px',
-                  borderRadius: '18px',
-                  fontSize: '0.8rem',
-                  fontWeight: datePreset === dp.id ? '700' : '500',
-                  background: datePreset === dp.id ? 'var(--accent-primary)' : 'rgba(255, 255, 255, 0.05)',
-                  color: datePreset === dp.id ? '#fff' : 'var(--text-secondary)',
-                  border: `1px solid ${datePreset === dp.id ? 'var(--accent-primary)' : 'var(--border-color)'}`,
-                  cursor: 'pointer'
-                }}
-              >
-                {dp.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Dropdown Filters Grid */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '14px', alignItems: 'end' }}>
-          {/* Bank */}
-          <div>
-            <label style={{ display: 'block', marginBottom: '6px', color: 'var(--text-secondary)', fontSize: '0.82rem' }}>Drawn Bank</label>
-            <select
-              value={filterBank}
-              onChange={(e) => { setFilterBank(e.target.value); setCurrentPage(1); }}
-              style={{ width: '100%', padding: '8px 10px', background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', borderRadius: '6px', color: '#fff', outline: 'none' }}
-            >
-              <option value="" style={{ color: '#000' }}>All Bank Accounts</option>
-              {banks.map(b => (
-                <option key={b.id} value={b.id} style={{ color: '#000' }}>{b.bank_name}</option>
-              ))}
-            </select>
-          </div>
-
-          {/* Status */}
-          <div>
-            <label style={{ display: 'block', marginBottom: '6px', color: 'var(--text-secondary)', fontSize: '0.82rem' }}>Status</label>
-            <select
-              value={filterStatus}
-              onChange={(e) => { setFilterStatus(e.target.value); setCurrentPage(1); }}
-              style={{ width: '100%', padding: '8px 10px', background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', borderRadius: '6px', color: '#fff', outline: 'none' }}
-            >
-              <option value="" style={{ color: '#000' }}>All Statuses</option>
-              <option value="Issued" style={{ color: '#000' }}>Issued (Pending Clearing)</option>
-              <option value="Cleared" style={{ color: '#000' }}>Cleared (Debited)</option>
-              <option value="Pending" style={{ color: '#000' }}>Pending</option>
-              <option value="Cancelled" style={{ color: '#000' }}>Cancelled</option>
-              <option value="Bounced" style={{ color: '#000' }}>Bounced</option>
-            </select>
-          </div>
-
-          {/* Category */}
-          <div>
-            <label style={{ display: 'block', marginBottom: '6px', color: 'var(--text-secondary)', fontSize: '0.82rem' }}>Category</label>
-            <select
-              value={filterCategory}
-              onChange={(e) => { setFilterCategory(e.target.value); setCurrentPage(1); }}
-              style={{ width: '100%', padding: '8px 10px', background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', borderRadius: '6px', color: '#fff', outline: 'none' }}
-            >
-              <option value="" style={{ color: '#000' }}>All Categories</option>
-              <option value="Supplier Payment" style={{ color: '#000' }}>Supplier Payment</option>
-              <option value="Rent" style={{ color: '#000' }}>Rent</option>
-              <option value="Utilities" style={{ color: '#000' }}>Utilities</option>
-              <option value="Salaries" style={{ color: '#000' }}>Salaries</option>
-              <option value="Maintenance" style={{ color: '#000' }}>Maintenance</option>
-              <option value="General" style={{ color: '#000' }}>General</option>
-            </select>
-          </div>
-
-          {/* From Date */}
-          <div>
-            <label style={{ display: 'block', marginBottom: '6px', color: 'var(--text-secondary)', fontSize: '0.82rem' }}>Due From</label>
-            <input
-              type="date"
-              value={startDate}
-              onChange={(e) => { setStartDate(e.target.value); setDatePreset('custom'); setCurrentPage(1); }}
-              style={{ width: '100%', padding: '8px 10px', background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', borderRadius: '6px', color: '#fff', outline: 'none' }}
-            />
-          </div>
-
-          {/* To Date */}
-          <div>
-            <label style={{ display: 'block', marginBottom: '6px', color: 'var(--text-secondary)', fontSize: '0.82rem' }}>Due To</label>
-            <input
-              type="date"
-              value={endDate}
-              onChange={(e) => { setEndDate(e.target.value); setDatePreset('custom'); setCurrentPage(1); }}
-              style={{ width: '100%', padding: '8px 10px', background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', borderRadius: '6px', color: '#fff', outline: 'none' }}
-            />
-          </div>
-
-          {/* Search */}
-          <div>
-            <label style={{ display: 'block', marginBottom: '6px', color: 'var(--text-secondary)', fontSize: '0.82rem' }}>Search Payee / No.</label>
-            <div style={{ display: 'flex', alignItems: 'center', background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', borderRadius: '6px', padding: '0 8px' }}>
-              <Search size={15} color="var(--text-secondary)" />
-              <input
-                type="text"
-                placeholder="Cheque # or payee..."
-                value={searchQuery}
-                onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
-                style={{ width: '100%', padding: '8px 6px', background: 'transparent', border: 'none', color: '#fff', outline: 'none', fontSize: '0.85rem' }}
-              />
-            </div>
-          </div>
-
-          {/* Reset */}
-          <div>
+          />
+          {searchQuery && (
             <button
-              onClick={handleResetFilters}
+              onClick={() => { setSearchQuery(''); setCurrentPage(1); }}
               style={{
-                width: '100%',
-                padding: '8px 12px',
-                background: 'rgba(255, 255, 255, 0.08)',
-                border: '1px solid var(--border-color)',
-                borderRadius: '6px',
+                background: 'rgba(255, 255, 255, 0.1)',
+                border: 'none',
                 color: '#fff',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '6px',
+                padding: '4px 10px',
+                borderRadius: '6px',
                 cursor: 'pointer',
-                fontSize: '0.85rem',
-                fontWeight: '600'
+                fontSize: '0.8rem'
               }}
             >
-              <RotateCcw size={14} />
-              Reset
+              Clear
             </button>
-          </div>
+          )}
         </div>
       </div>
 
-      {/* ── Level 3: Real-Time Sum Statistics Bar ── */}
-      <div style={{
-        background: 'linear-gradient(135deg, rgba(30, 41, 59, 0.9) 0%, rgba(15, 23, 42, 0.95) 100%)',
-        border: '1px solid rgba(59, 130, 246, 0.3)',
-        borderRadius: '12px',
-        padding: '18px 24px',
-        marginBottom: '24px'
-      }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
-          <span style={{ fontWeight: '700', fontSize: '0.95rem', color: '#fff', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-            📊 Filtered Liabilities Summary:
-          </span>
-          <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-            Showing <strong>{sumStats.totalCount}</strong> cheques matching criteria
-          </span>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '14px' }}>
-          <div style={{ background: 'rgba(59, 130, 246, 0.1)', border: '1px solid rgba(59, 130, 246, 0.3)', borderRadius: '8px', padding: '12px 16px' }}>
-            <div style={{ fontSize: '0.72rem', fontWeight: '700', color: '#93c5fd', textTransform: 'uppercase' }}>TOTAL ISSUED VALUE</div>
-            <div style={{ fontSize: '1.4rem', fontWeight: '900', color: '#60a5fa', margin: '4px 0' }}>LKR {formatLKR(sumStats.totalAmount)}</div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Across {sumStats.totalCount} cheques</div>
-          </div>
-
-          <div style={{ background: 'rgba(245, 158, 11, 0.1)', border: '1px solid rgba(245, 158, 11, 0.3)', borderRadius: '8px', padding: '12px 16px' }}>
-            <div style={{ fontSize: '0.72rem', fontWeight: '700', color: '#fcd34d', textTransform: 'uppercase' }}>UPCOMING TO BE CLEARED</div>
-            <div style={{ fontSize: '1.4rem', fontWeight: '900', color: '#fbbf24', margin: '4px 0' }}>LKR {formatLKR(sumStats.upcomingAmount)}</div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>{sumStats.upcomingCount} cheques pending debit</div>
-          </div>
-
-          <div style={{ background: 'rgba(16, 185, 129, 0.1)', border: '1px solid rgba(16, 185, 129, 0.3)', borderRadius: '8px', padding: '12px 16px' }}>
-            <div style={{ fontSize: '0.72rem', fontWeight: '700', color: '#6ee7b7', textTransform: 'uppercase' }}>ALREADY CLEARED VALUE</div>
-            <div style={{ fontSize: '1.4rem', fontWeight: '900', color: '#34d399', margin: '4px 0' }}>LKR {formatLKR(sumStats.clearedAmount)}</div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>{sumStats.clearedCount} debited from bank</div>
-          </div>
-
-          <div style={{ background: 'rgba(255, 255, 255, 0.04)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: '8px', padding: '12px 16px' }}>
-            <div style={{ fontSize: '0.72rem', fontWeight: '700', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>AVERAGE CHEQUE VALUE</div>
-            <div style={{ fontSize: '1.4rem', fontWeight: '900', color: '#fff', margin: '4px 0' }}>LKR {formatLKR(sumStats.avgAmount)}</div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Per cheque average</div>
-          </div>
-        </div>
-      </div>
-
-      {/* ── Level 4: Interactive Table ── */}
+      {/* ── Table Section ── */}
       <div className="glass-panel" style={{ padding: '24px' }}>
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', textAlign: 'left', borderCollapse: 'collapse' }}>
@@ -1065,7 +478,9 @@ const IssuedCheques = () => {
               {loading ? (
                 <tr><td colSpan="8" style={{ padding: '24px', textAlign: 'center', color: 'var(--text-secondary)' }}>Loading issued cheques...</td></tr>
               ) : currentCheques.length === 0 ? (
-                <tr><td colSpan="8" style={{ padding: '32px', textAlign: 'center', color: 'var(--text-secondary)' }}>No issued cheques found matching the criteria.</td></tr>
+                <tr><td colSpan="8" style={{ padding: '32px', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                  {searchQuery ? 'No issued cheques match your search.' : 'No issued cheques recorded yet. Click "Add Issued Cheque" to create one.'}
+                </td></tr>
               ) : (
                 currentCheques.map(c => {
                   const isCleared = c.status === 'Cleared';
@@ -1253,11 +668,11 @@ const IssuedCheques = () => {
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                 <div>
-                  <label style={{ display: 'block', marginBottom: '6px', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>Issue Date (Date Handed Over)</label>
+                  <label style={{ display: 'block', marginBottom: '6px', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>Issue Date</label>
                   <input type="date" name="issue_date" value={formData.issue_date} onChange={handleInputChange} style={{ width: '100%', padding: '10px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--border-color)', borderRadius: '6px', color: '#fff', boxSizing: 'border-box' }} />
                 </div>
                 <div>
-                  <label style={{ display: 'block', marginBottom: '6px', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>Due Date (Date on Cheque / Maturity) *</label>
+                  <label style={{ display: 'block', marginBottom: '6px', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>Due Date (Maturity) *</label>
                   <input required type="date" name="due_date" value={formData.due_date} onChange={handleInputChange} style={{ width: '100%', padding: '10px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--border-color)', borderRadius: '6px', color: '#fff', boxSizing: 'border-box' }} />
                 </div>
               </div>
