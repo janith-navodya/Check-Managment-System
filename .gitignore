@@ -19,6 +19,7 @@ Setup exe/release/public/
 1.zip
 
 # SQLite Databases & logs
+*.db
 *.db-shm
 *.db-wal
 *.log

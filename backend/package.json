@@ -10,6 +10,7 @@
     "start": "node server.sqlite.js",
     "dev": "node server.sqlite.js",
     "seed": "node seed.sqlite.js",
+    "test": "node test_system_full.js",
     "pack": "pkg . --targets node22-win-x64 --output dist/scmts-backend.exe"
   },
   "keywords": [],

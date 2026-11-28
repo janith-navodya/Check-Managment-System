@@ -65,7 +65,7 @@ router.post('/', async (req, res) => {
             );
         }
 
-        res.status(201).json({ id: result.lastInsertRowid, message: 'Cheque created successfully' });
+        res.status(201).json({ id: result.lastID || result.lastInsertRowid, message: 'Cheque created successfully' });
     } catch (error) {
         console.error('Error creating cheque:', error);
         res.status(500).json({ message: 'Server error creating cheque' });
@@ -77,6 +77,22 @@ router.put('/:id', async (req, res) => {
     const { cheque_number, supplier_id, bank_id, amount, received_date, deposit_date, status, location, description, reason } = req.body;
 
     try {
+        const current = await db.get('SELECT * FROM Cheques WHERE id = ?', [req.params.id]);
+        if (!current) {
+            return res.status(404).json({ message: 'Cheque not found' });
+        }
+
+        const finalChequeNumber = cheque_number !== undefined ? cheque_number : current.cheque_number;
+        const finalSupplierId = supplier_id !== undefined ? (supplier_id || null) : current.supplier_id;
+        const finalBankId = bank_id !== undefined ? (bank_id || null) : current.bank_id;
+        const finalAmount = amount !== undefined ? amount : current.amount;
+        const finalReceivedDate = received_date !== undefined ? (received_date || null) : current.received_date;
+        const finalDepositDate = deposit_date !== undefined ? (deposit_date || null) : current.deposit_date;
+        const finalStatus = status !== undefined ? (status || 'Pending') : current.status;
+        const finalLocation = location !== undefined ? (location || 'Office Safe') : current.location;
+        const finalDescription = description !== undefined ? (description || null) : current.description;
+        const finalReason = reason !== undefined ? (reason || null) : current.reason;
+
         const existing = await db.get(
             `SELECT id FROM Cheques 
              WHERE cheque_number = ? 
@@ -85,12 +101,12 @@ router.put('/:id', async (req, res) => {
                AND (supplier_id = ? OR (supplier_id IS NULL AND ? IS NULL))
                AND id != ?`,
             [
-                cheque_number, 
-                bank_id || null, 
-                bank_id || null, 
-                amount, 
-                supplier_id || null, 
-                supplier_id || null,
+                finalChequeNumber, 
+                finalBankId, 
+                finalBankId, 
+                finalAmount, 
+                finalSupplierId, 
+                finalSupplierId,
                 req.params.id
             ]
         );
@@ -112,16 +128,16 @@ router.put('/:id', async (req, res) => {
                  reason = ?
              WHERE id = ?`,
             [
-                cheque_number,
-                supplier_id || null,
-                bank_id || null,
-                amount,
-                received_date || null,
-                deposit_date || null,
-                status,
-                location,
-                description || null,
-                reason || null,
+                finalChequeNumber,
+                finalSupplierId,
+                finalBankId,
+                finalAmount,
+                finalReceivedDate,
+                finalDepositDate,
+                finalStatus,
+                finalLocation,
+                finalDescription,
+                finalReason,
                 req.params.id
             ]
         );

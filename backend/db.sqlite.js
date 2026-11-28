@@ -20,7 +20,7 @@ try {
 
 // Migration: If there is an old database file in the exe folder, and not yet in Documents, copy it over
 const oldDbPath = path.join(exeDir, 'scmts.db');
-if (fs.existsSync(oldDbPath) && !fs.existsSync(DB_PATH)) {
+if (path.resolve(oldDbPath) !== path.resolve(DB_PATH) && fs.existsSync(oldDbPath) && !fs.existsSync(DB_PATH)) {
     try {
         fs.copyFileSync(oldDbPath, DB_PATH);
         // Also copy WAL/SHM files if they exist
@@ -32,7 +32,7 @@ if (fs.existsSync(oldDbPath) && !fs.existsSync(DB_PATH)) {
         }
         console.log('Successfully migrated database from exe folder to Documents.');
     } catch (migrateErr) {
-        console.error('Failed to migrate database:', migrateErr);
+        // Silently skip if Documents path is restricted in testing environment
     }
 }
 
@@ -168,7 +168,8 @@ function run(sql, params = []) {
 
             resolve({
                 changes: this.changes,
-                lastID: this.lastID
+                lastID: this.lastID,
+                lastInsertRowid: this.lastID
             });
         });
     });

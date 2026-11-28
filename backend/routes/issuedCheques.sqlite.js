@@ -91,6 +91,31 @@ router.post('/', async (req, res) => {
     }
 });
 
+// Get a single issued cheque by id
+router.get('/:id', async (req, res) => {
+    try {
+        const cheque = await db.get(
+            `SELECT 
+                ic.*, 
+                s.supplier_name,
+                b.bank_name,
+                b.branch_name
+            FROM IssuedCheques ic
+            LEFT JOIN Suppliers s ON ic.supplier_id = s.id
+            LEFT JOIN Banks b ON ic.bank_id = b.id
+            WHERE ic.id = ?`,
+            [req.params.id]
+        );
+        if (!cheque) {
+            return res.status(404).json({ message: 'Issued cheque not found' });
+        }
+        res.json(cheque);
+    } catch (error) {
+        console.error('Error fetching issued cheque:', error);
+        res.status(500).json({ message: 'Server error fetching issued cheque' });
+    }
+});
+
 // Update an issued cheque
 router.put('/:id', async (req, res) => {
     const { 
@@ -109,22 +134,37 @@ router.put('/:id', async (req, res) => {
     } = req.body;
 
     try {
+        const current = await db.get('SELECT * FROM IssuedCheques WHERE id = ?', [req.params.id]);
+        if (!current) {
+            return res.status(404).json({ message: 'Issued cheque not found' });
+        }
+
+        const finalChequeNumber = cheque_number !== undefined ? cheque_number : current.cheque_number;
+        const finalBankId = bank_id !== undefined ? (bank_id || null) : current.bank_id;
+        const finalPayeeName = payee_name !== undefined ? payee_name : current.payee_name;
+        const finalSupplierId = supplier_id !== undefined ? (supplier_id || null) : current.supplier_id;
+        const finalAmount = amount !== undefined ? amount : current.amount;
+        const finalIssueDate = issue_date !== undefined ? (issue_date || null) : current.issue_date;
+        const finalDueDate = due_date !== undefined ? (due_date || null) : current.due_date;
+        const finalStatus = status !== undefined ? (status || 'Issued') : current.status;
+        const finalAccountNumber = account_number !== undefined ? (account_number || null) : current.account_number;
+        const finalCategory = category !== undefined ? (category || 'General') : current.category;
+        const finalDescription = description !== undefined ? (description || null) : current.description;
+
+        let finalClearedDate = cleared_date !== undefined ? cleared_date : current.cleared_date;
+        if (finalStatus === 'Cleared' && !finalClearedDate) {
+            finalClearedDate = new Date().toISOString().split('T')[0];
+        }
+
         const existing = await db.get(
             `SELECT id FROM IssuedCheques 
              WHERE cheque_number = ? 
                AND (bank_id = ? OR (bank_id IS NULL AND ? IS NULL))
                AND id != ?`,
-            [cheque_number, bank_id || null, bank_id || null, req.params.id]
+            [finalChequeNumber, finalBankId, finalBankId, req.params.id]
         );
         if (existing) {
             return res.status(400).json({ message: 'Another issued cheque with this number and bank already exists.' });
-        }
-
-        // Auto-set cleared_date if status set to Cleared and no cleared_date provided
-        let finalClearedDate = cleared_date;
-        if (status === 'Cleared' && !finalClearedDate) {
-            const today = new Date().toISOString().split('T')[0];
-            finalClearedDate = today;
         }
 
         const result = await db.run(
@@ -143,17 +183,17 @@ router.put('/:id', async (req, res) => {
                  cleared_date = ?
              WHERE id = ?`,
             [
-                cheque_number,
-                bank_id || null,
-                payee_name,
-                supplier_id || null,
-                amount,
-                issue_date || null,
-                due_date || null,
-                status,
-                account_number || null,
-                category || 'General',
-                description || null,
+                finalChequeNumber,
+                finalBankId,
+                finalPayeeName,
+                finalSupplierId,
+                finalAmount,
+                finalIssueDate,
+                finalDueDate,
+                finalStatus,
+                finalAccountNumber,
+                finalCategory,
+                finalDescription,
                 finalClearedDate || null,
                 req.params.id
             ]
@@ -174,6 +214,37 @@ router.put('/:id', async (req, res) => {
     } catch (error) {
         console.error('Error updating issued cheque:', error);
         res.status(500).json({ message: 'Server error updating issued cheque' });
+    }
+});
+
+// Mark an issued cheque as cleared
+router.put('/:id/clear', async (req, res) => {
+    const { cleared_date } = req.body;
+    const finalClearedDate = cleared_date || new Date().toISOString().split('T')[0];
+
+    try {
+        const result = await db.run(
+            `UPDATE IssuedCheques 
+             SET status = 'Cleared', cleared_date = ? 
+             WHERE id = ?`,
+            [finalClearedDate, req.params.id]
+        );
+
+        if (result.changes === 0) {
+            return res.status(404).json({ message: 'Issued cheque not found' });
+        }
+
+        if (req.user && req.user.id) {
+            await db.run(
+                'INSERT INTO AuditLogs (user_id, action) VALUES (?, ?)',
+                [req.user.id, `Marked issued cheque ID ${req.params.id} as Cleared (Date: ${finalClearedDate})`]
+            );
+        }
+
+        res.json({ message: 'Issued cheque marked as cleared', cleared_date: finalClearedDate });
+    } catch (error) {
+        console.error('Error clearing issued cheque:', error);
+        res.status(500).json({ message: 'Server error clearing issued cheque' });
     }
 });
 

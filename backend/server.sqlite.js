@@ -51,28 +51,30 @@ let receivedFirstHeartbeat = false;
 let shutdownTimer = null;
 
 // Periodically check and prune stale client sessions (no heartbeat for 10 minutes)
-setInterval(() => {
-    const now = Date.now();
-    let hasActive = false;
-    for (const clientId in activeClients) {
-        if (now - activeClients[clientId] > 600000) { // 10 minutes stale timeout
-            delete activeClients[clientId];
-        } else {
-            hasActive = true;
+if (process.env.NODE_ENV !== 'test') {
+    setInterval(() => {
+        const now = Date.now();
+        let hasActive = false;
+        for (const clientId in activeClients) {
+            if (now - activeClients[clientId] > 600000) { // 10 minutes stale timeout
+                delete activeClients[clientId];
+            } else {
+                hasActive = true;
+            }
         }
-    }
 
-    // Auto-shutdown if we had started and now all client sessions are gone
-    if (!hasActive && receivedFirstHeartbeat) {
-        if (!shutdownTimer) {
-            console.log('No active client sessions detected. Starting graceful shutdown timer (15 seconds)...');
-            shutdownTimer = setTimeout(() => {
-                console.log('Graceful shutdown timer expired. Shutting down backend...');
-                process.exit(0);
-            }, 15000);
+        // Auto-shutdown if we had started and now all client sessions are gone
+        if (!hasActive && receivedFirstHeartbeat) {
+            if (!shutdownTimer) {
+                console.log('No active client sessions detected. Starting graceful shutdown timer (15 seconds)...');
+                shutdownTimer = setTimeout(() => {
+                    console.log('Graceful shutdown timer expired. Shutting down backend...');
+                    process.exit(0);
+                }, 15000);
+            }
         }
-    }
-}, 10000);
+    }, 10000);
+}
 
 app.get('/api/heartbeat', (req, res) => {
     const { clientId } = req.query;
@@ -114,12 +116,14 @@ app.post('/api/shutdown-ping', (req, res) => {
 });
 
 // Auto-shutdown if no heartbeat is received at all within 30 seconds of starting
-setTimeout(() => {
-    if (!receivedFirstHeartbeat) {
-        console.log('No initial heartbeat received within 30 seconds. Shutting down backend...');
-        process.exit(0);
-    }
-}, 30000);
+if (process.env.NODE_ENV !== 'test') {
+    setTimeout(() => {
+        if (!receivedFirstHeartbeat) {
+            console.log('No initial heartbeat received within 30 seconds. Shutting down backend...');
+            process.exit(0);
+        }
+    }, 30000);
+}
 
 
 // --- Serve frontend static files ---
